@@ -1,0 +1,57 @@
+[
+  {
+    "id": "study1",
+    "label": "头颅动脉MRA（非增强）",
+    "accessionNumber": "MR2606040084",
+    "date": "2026-06-05",
+    "description": "头颅动脉MRA（非增强）",
+    "patientName": "邹克平",
+    "patientId": "106141887",
+    "totalImages": 209,
+    "hasReport": true
+  },
+  {
+    "id": "study2",
+    "label": "头颅MRI平扫（含DWI）",
+    "accessionNumber": "MR2606040085",
+    "date": "2026-06-05",
+    "description": "头颅MRI平扫（含DWI）",
+    "patientName": "邹克平",
+    "patientId": "106141887",
+    "totalImages": 205,
+    "hasReport": true
+  },
+  {
+    "id": "study3",
+    "label": "头颅MRA",
+    "accessionNumber": "",
+    "date": "2026-06-06",
+    "description": "头颅CT平扫",
+    "patientName": "邹克平",
+    "patientId": "106141887",
+    "totalImages": 238,
+    "hasReport": true
+  },
+  {
+    "id": "study4",
+    "label": "头颅MRA复查",
+    "accessionNumber": "",
+    "date": "2026-06-06",
+    "description": "头颅动脉MRA（非增强）",
+    "patientName": "邹克平",
+    "patientId": "106141887",
+    "totalImages": 208,
+    "hasReport": true
+  },
+  {
+    "id": "study5",
+    "label": "头颅MRI平扫",
+    "accessionNumber": "",
+    "date": "2026-06-06",
+    "description": "头颅MRI平扫（含DWI）",
+    "patientName": "邹克平",
+    "patientId": "106141887",
+    "totalImages": 199,
+    "hasReport": true
+  }
+]

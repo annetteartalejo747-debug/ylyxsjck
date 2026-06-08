@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>医学影像查看器</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif; background: #0a0a12; color: #ccc; overflow: hidden; height: 100vh; user-select: none; -webkit-user-select: none; }
+.toolbar { background: linear-gradient(180deg, #1a1a2e, #12121e); padding: 6px 10px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #2a2a3e; flex-shrink: 0; flex-wrap: wrap; }
+.toolbar .logo { font-size: 13px; font-weight: 700; color: #e94560; letter-spacing: 1px; margin-right: 8px; white-space: nowrap; }
+.toolbar .sep { width: 1px; height: 20px; background: #2a2a3e; flex-shrink: 0; }
+.toolbar button, .toolbar select { background: #1e1e32; color: #ccc; border: 1px solid #2a2a4e; padding: 4px 8px; border-radius: 3px; font-size: 11px; cursor: pointer; white-space: nowrap; }
+.toolbar button:hover, .toolbar select:hover { background: #2a2a4e; }
+.toolbar button:active { background: #3a3a5e; }
+.toolbar select { min-width: 70px; }
+.btn-study { background: #1e1e32 !important; border: 1px solid #e94560 !important; color: #e94560 !important; font-weight: 600; font-size: 11px; }
+.btn-play { min-width: 32px; text-align: center; }
+.btn-play.active { color: #e94560; }
+.toolbar label { font-size: 10px; color: #888; }
+.toolbar input[type=range] { width: 70px; height: 3px; accent-color: #e94560; vertical-align: middle; }
+input[type=range] { cursor: pointer; background: transparent; }
+.toolbar .info-text { font-size: 10px; color: #666; margin-left: auto; white-space: nowrap; }
+.main { display: flex; flex: 1; min-height: 0; }
+.sidebar { width: 200px; background: #0e0e1a; overflow-y: auto; border-right: 1px solid #1a1a2e; flex-shrink: 0; }
+.sidebar .section { padding: 10px 12px; border-bottom: 1px solid #1a1a2e; }
+.sidebar .section h3 { font-size: 11px; color: #e94560; margin-bottom: 4px; }
+.sidebar .section p { font-size: 10px; color: #888; margin: 1px 0; }
+.series-item { padding: 6px 12px; font-size: 11px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; border-left: 3px solid transparent; }
+.series-item:hover { background: #16162a; }
+.series-item.active { background: #1a1a3e; border-left-color: #e94560; color: #e94560; }
+.series-item .badge { background: #2a2a4e; color: #999; padding: 1px 6px; border-radius: 6px; font-size: 9px; }
+.viewport-wrap { flex: 1; position: relative; overflow: hidden; background: #0a0a12; }
+.overlay { position: absolute; pointer-events: none; font-size: 11px; color: rgba(255,255,255,0.6); font-family: Consolas, monospace; text-shadow: 0 0 2px #000; }
+.overlay.tl { top: 6px; left: 8px; }
+.overlay.tr { top: 6px; right: 8px; text-align: right; }
+.overlay.bl { bottom: 6px; left: 8px; }
+.overlay.br { bottom: 6px; right: 8px; }
+.loading { display: flex; align-items: center; justify-content: center; height: 100vh; color: #e94560; font-size: 14px; }
+
+.study-modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 100; justify-content: center; align-items: center; padding: 20px; }
+.study-modal.show { display: flex; }
+.study-modal .modal-box { background: #12121e; border: 1px solid #2a2a3e; border-radius: 8px; max-width: 500px; width: 100%; max-height: 80vh; overflow-y: auto; }
+.study-modal .modal-header { padding: 14px 18px; border-bottom: 1px solid #2a2a3e; font-size: 13px; color: #e94560; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+.study-modal .modal-header .close-btn { font-size: 22px; color: #666; cursor: pointer; padding: 0 4px; }
+.study-modal .modal-header .close-btn:hover { color: #e94560; }
+.study-modal .study-card { padding: 12px 18px; border-bottom: 1px solid #1a1a2e; cursor: pointer; transition: background 0.15s; }
+.study-modal .study-card:hover { background: #1a1a2e; }
+.study-modal .study-card:last-child { border-bottom: none; }
+.study-modal .study-card .card-title { font-size: 13px; color: #eee; font-weight: 600; }
+.study-modal .study-card .card-meta { font-size: 11px; color: #888; margin-top: 4px; }
+.study-modal .study-card .card-badge { display: inline-block; background: #e94560; color: #fff; padding: 1px 8px; border-radius: 8px; font-size: 10px; margin-left: 8px; }
+.study-modal .study-card.active-card { background: #1a1a3e; border-left: 3px solid #e94560; }
+
+.report-modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.9); z-index: 200; justify-content: center; align-items: center; padding: 10px; }
+.report-modal.show { display: flex; }
+.report-modal img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.report-modal .close-btn { position: absolute; top: 10px; right: 16px; font-size: 28px; color: #e94560; cursor: pointer; z-index: 201; }
+
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: #0a0a12; }
+::-webkit-scrollbar-thumb { background: #2a2a3e; border-radius: 3px; }
+
+@media (max-width: 640px) {
+  .toolbar { padding: 4px 6px; gap: 4px; }
+  .toolbar .logo { font-size: 11px; margin-right: 4px; }
+  .toolbar button, .toolbar select { font-size: 10px; padding: 3px 5px; }
+  .toolbar input[type=range] { width: 50px; }
+  .toolbar .info-text { font-size: 9px; }
+  .sidebar { width: 150px; }
+  .sidebar .section { padding: 6px 8px; }
+  .sidebar .section p { font-size: 9px; }
+  .sidebar .series-item { font-size: 9px; padding: 4px 6px; }
+  .overlay { font-size: 9px; }
+  .study-modal .study-card { padding: 10px 14px; }
+  .study-modal .study-card .card-title { font-size: 12px; }
+}
+</style>
+</head>
+<body>
+<div id="loading" class="loading">加载中...</div>
+<div id="app" style="display:none;flex-direction:column;height:100vh;">
+<div class="toolbar">
+  <span class="logo">miViewPro</span>
+  <button id="studyBtn" class="btn-study">切换检查报告</button>
+  <div class="sep"></div>
+  <button id="prevBtn">&#9664;</button>
+  <span id="sliceInfo" style="font-size:11px;min-width:50px;text-align:center;">0/0</span>
+  <button id="nextBtn">&#9654;</button>
+  <button id="playBtn" class="btn-play">&#9654;</button>
+  <div class="sep"></div>
+  <label>亮</label>
+  <input type="range" id="brightSlider" min="-100" max="100" value="0">
+  <input type="range" id="contrastSlider" min="-100" max="100" value="0">
+  <button id="resetBtn" style="font-size:10px">R</button>
+  <button id="reportBtn" style="display:none;font-size:10px">报告</button>
+  <span class="info-text" id="statusInfo"></span>
+</div>
+<div class="main">
+  <div class="sidebar" id="sidebar"></div>
+<div class="viewport-wrap" id="viewport">
+    <img id="mainImage" style="display:none;position:absolute;transform-origin:0 0;">
+    <div class="overlay tl" id="ovTL"></div>
+    <div class="overlay tr" id="ovTR"></div>
+    <div class="overlay bl" id="ovBL"></div>
+    <div class="overlay br" id="ovBR"></div>
+  </div>
+</div>
+</div>
+
+<div class="study-modal" id="studyModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span>选择检查</span>
+      <span class="close-btn" id="studyModalClose">&times;</span>
+    </div>
+    <div id="studyList"></div>
+  </div>
+</div>
+
+<div class="report-modal" id="reportModal">
+  <span class="close-btn" id="reportClose">&times;</span>
+  <img id="reportImage" src="" alt="检查报告">
+</div>
+
+<script>
+let studies = [], curStudy = 0, curSeries = 0, curSlice = 0;
+let brightness = 0, contrast = 0, scale = 1, offX = 0, offY = 0;
+let playing = false, playTimer = null;
+let curData = null;
+let wlDragging = false, wlStart = null;
+let panDragging = false, panStart = null;
+
+function bToCss(b) { return Math.pow(2, b / 100); }
+function cToCss(c) { return Math.pow(2, c / 100); }
+
+function calcTransform() {
+  const img = document.getElementById('mainImage');
+  const vp = document.getElementById('viewport');
+  const W = vp.clientWidth, H = vp.clientHeight;
+  const iw = img.naturalWidth || 256, ih = img.naturalHeight || 256;
+  if (!iw || !ih) return 'translate(0,0)';
+  const dx = (W - iw * scale) / 2 + offX;
+  const dy = (H - ih * scale) / 2 + offY;
+  return 'translate(' + dx + 'px, ' + dy + 'px) scale(' + scale + ')';
+}
+
+function updateImage() {
+  const img = document.getElementById('mainImage');
+  img.style.transform = calcTransform();
+  img.style.filter = 'brightness(' + bToCss(brightness) + ') contrast(' + cToCss(contrast) + ')';
+}
+
+async function init() {
+  try { studies = await fetch('studies/index.json').then(r => r.json()); } catch(e) {
+    document.getElementById('loading').textContent = '加载失败';
+    return;
+  }
+  document.getElementById('loading').remove();
+  document.getElementById('app').style.display = 'flex';
+
+  document.getElementById('studyBtn').onclick = showStudyList;
+  document.getElementById('studyModalClose').onclick = function() { document.getElementById('studyModal').classList.remove('show'); };
+  document.getElementById('studyModal').onclick = function(e) { if (e.target === e.currentTarget) document.getElementById('studyModal').classList.remove('show'); };
+
+  document.getElementById('prevBtn').onclick = function() { step(-1); };
+  document.getElementById('nextBtn').onclick = function() { step(1); };
+  document.getElementById('playBtn').onclick = togglePlay;
+  document.getElementById('resetBtn').onclick = resetValues;
+  document.getElementById('reportBtn').onclick = showReport;
+
+  document.getElementById('brightSlider').oninput = function() { brightness = +this.value; updateStatus(); updateImage(); };
+  document.getElementById('contrastSlider').oninput = function() { contrast = +this.value; updateStatus(); updateImage(); };
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') step(-1);
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') step(1);
+    else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+    else if (e.key === 'Escape') { document.getElementById('studyModal').classList.remove('show'); document.getElementById('reportModal').classList.remove('show'); }
+  });
+
+  document.getElementById('reportClose').onclick = function() { document.getElementById('reportModal').classList.remove('show'); };
+  document.getElementById('reportModal').onclick = function(e) { if (e.target === e.currentTarget) document.getElementById('reportModal').classList.remove('show'); };
+
+  const vp = document.getElementById('viewport');
+  vp.onwheel = function(e) {
+    e.preventDefault();
+    if (e.ctrlKey) { scale = Math.max(0.1, Math.min(10, scale - e.deltaY * 0.001)); updateImage(); }
+    else step(e.deltaY > 0 ? 1 : -1);
+  };
+  vp.onmousedown = function(e) {
+    if (e.button === 0) {
+      wlDragging = true;
+      wlStart = { x: e.clientX, y: e.clientY, b: brightness, c: contrast };
+      vp.style.cursor = 'crosshair';
+    } else if (e.button === 2) {
+      panDragging = true;
+      panStart = { x: e.clientX, y: e.clientY, ox: offX, oy: offY };
+      vp.style.cursor = 'grabbing';
+    }
+  };
+  document.addEventListener('mousemove', function(e) {
+    if (wlDragging && wlStart) {
+      brightness = Math.max(-100, Math.min(100, wlStart.b + (e.clientX - wlStart.x) * 0.5));
+      contrast = Math.max(-100, Math.min(100, wlStart.c - (e.clientY - wlStart.y) * 0.5));
+      document.getElementById('brightSlider').value = brightness;
+      document.getElementById('contrastSlider').value = contrast;
+      updateStatus(); updateImage();
+    }
+    if (panDragging && panStart) {
+      offX = panStart.ox + (e.clientX - panStart.x);
+      offY = panStart.oy + (e.clientY - panStart.y);
+      updateImage();
+    }
+  });
+  document.addEventListener('mouseup', function() { wlDragging = false; panDragging = false; vp.style.cursor = ''; });
+  vp.oncontextmenu = function(e) { e.preventDefault(); };
+
+  vp.ontouchstart = function(e) {
+    if (e.touches.length === 1) {
+      const t = e.touches[0];
+      wlDragging = true;
+      wlStart = { x: t.clientX, y: t.clientY, b: brightness, c: contrast };
+    }
+  };
+  vp.ontouchmove = function(e) {
+    e.preventDefault();
+    if (e.touches.length === 1 && wlStart) {
+      const t = e.touches[0];
+      brightness = Math.max(-100, Math.min(100, wlStart.b + (t.clientX - wlStart.x) * 0.5));
+      contrast = Math.max(-100, Math.min(100, wlStart.c - (t.clientY - wlStart.y) * 0.5));
+      document.getElementById('brightSlider').value = brightness;
+      document.getElementById('contrastSlider').value = contrast;
+      updateStatus(); updateImage();
+    }
+  };
+  vp.ontouchend = function() { wlDragging = false; wlStart = null; };
+
+  loadStudy(0);
+}
+
+function showStudyList() {
+  const list = document.getElementById('studyList');
+  list.innerHTML = '';
+  studies.forEach(function(s, i) {
+    const card = document.createElement('div');
+    card.className = 'study-card' + (i === curStudy ? ' active-card' : '');
+    card.innerHTML = '<div class="card-title">' + s.date + ' ' + (s.label || s.description) + '<span class="card-badge">' + s.totalImages + '张</span></div>' +
+      '<div class="card-meta">' + (s.patientName || '') + ' | ' + (s.accessionNumber || '') + '</div>';
+    card.onclick = function() {
+      document.getElementById('studyModal').classList.remove('show');
+      if (i !== curStudy) { curStudy = i; loadStudy(i); }
+    };
+    list.appendChild(card);
+  });
+  document.getElementById('studyModal').classList.add('show');
+}
+
+async function loadStudy(idx) {
+  curStudy = idx; curSeries = 0; curSlice = 0;
+  scale = 1; offX = 0; offY = 0;
+  stopPlay();
+
+  const s = studies[idx];
+  const manifest = await fetch('studies/' + s.id + '/study-data.json').then(function(r) { return r.json(); });
+  curData = manifest;
+
+  const side = document.getElementById('sidebar');
+  side.innerHTML =
+    '<div class="section"><h3>' + (manifest.patient.name || '') + '</h3><p>' + (manifest.patient.gender === 'M' ? '男' : '女') + ' | ID:' + (manifest.patient.id || '') + '</p></div>' +
+    '<div class="section"><h3>' + (manifest.study.description || '') + '</h3><p>' + (manifest.study.accessionNumber || '') + '<br>' + (manifest.study.date || '') + '</p></div>' +
+    '<div class="section"><h3>序列</h3></div>';
+
+  const listEl = side.querySelector('.section:last-child');
+  manifest.series.forEach(function(ser, i) {
+    const label = ser.seriesDescription || ('Ser#' + ser.seriesNumber);
+    const item = document.createElement('div');
+    item.className = 'series-item';
+    item.dataset.idx = i;
+    item.innerHTML = '<span>' + label + '</span><span class="badge">' + ser.imageCount + '</span>';
+    item.onclick = function() { pickSeries(i); };
+    listEl.appendChild(item);
+  });
+
+  fetch('studies/' + s.id + '/report.png', { method: 'HEAD' }).then(function(r) {
+    document.getElementById('reportBtn').style.display = r.ok ? '' : 'none';
+  }).catch(function() { document.getElementById('reportBtn').style.display = 'none'; });
+
+  pickSeries(0);
+}
+
+function pickSeries(idx) {
+  curSeries = idx; curSlice = 0;
+  scale = 1; offX = 0; offY = 0;
+  stopPlay();
+  document.querySelectorAll('.series-item').forEach(function(el) { el.classList.toggle('active', +el.dataset.idx === idx); });
+  updateInfo();
+  loadCurrentImage();
+}
+
+function loadCurrentImage() {
+  const ser = curData.series[curSeries];
+  if (!ser || !ser.images.length) return;
+  const imgData = ser.images[curSlice];
+
+  const img = document.getElementById('mainImage');
+  const src = 'studies/' + studies[curStudy].id + '/images/' + imgData.filename;
+  
+  img.onload = function() {
+    img.style.display = 'block';
+    updateImage();
+  };
+  img.onerror = function() {
+    console.error('Failed to load:', src);
+  };
+  img.src = src;
+}
+
+function step(delta) {
+  const ser = curData.series[curSeries];
+  const n = Math.max(0, Math.min(ser.images.length - 1, curSlice + delta));
+  if (n === curSlice) return;
+  curSlice = n;
+  updateInfo();
+  loadCurrentImage();
+}
+
+function togglePlay() {
+  const btn = document.getElementById('playBtn');
+  if (playing) { stopPlay(); return; }
+  playing = true;
+  btn.textContent = '\u25A0';
+  btn.classList.add('active');
+  playTimer = setInterval(function() {
+    const ser = curData.series[curSeries];
+    curSlice = (curSlice + 1) % ser.images.length;
+    updateInfo();
+    loadCurrentImage();
+  }, 80);
+}
+
+function stopPlay() {
+  playing = false;
+  document.getElementById('playBtn').textContent = '\u25B6';
+  document.getElementById('playBtn').classList.remove('active');
+  if (playTimer) { clearInterval(playTimer); playTimer = null; }
+}
+
+function resetValues() {
+  brightness = 0; contrast = 0;
+  document.getElementById('brightSlider').value = 0;
+  document.getElementById('contrastSlider').value = 0;
+  updateStatus(); updateImage();
+}
+
+function showReport() {
+  const img = document.getElementById('reportImage');
+  img.src = 'studies/' + studies[curStudy].id + '/report.png?t=' + Date.now();
+  document.getElementById('reportModal').classList.add('show');
+}
+
+function updateInfo() {
+  const ser = curData.series[curSeries];
+  document.getElementById('sliceInfo').textContent = (curSlice + 1) + '/' + ser.images.length;
+  const img = ser.images[curSlice];
+  document.getElementById('ovTL').textContent = curData.patient.name || '';
+  document.getElementById('ovTR').innerHTML = (curData.study.description || '') + '<br>Ser:' + ser.seriesNumber + ' Img:' + (curSlice+1) + '/' + ser.images.length;
+  document.getElementById('ovBL').textContent = curData.study.date || '';
+  document.getElementById('ovBR').textContent = curData.study.accessionNumber || '';
+}
+
+function updateStatus() {
+  document.getElementById('statusInfo').textContent = 'B:' + brightness + ' C:' + contrast;
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
